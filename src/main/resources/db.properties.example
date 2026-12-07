@@ -1,0 +1,8 @@
+# Пример настроек подключения к базе.
+# 1) Скопируйте этот файл рядом с ним под именем db.properties
+# 2) Впишите свой пароль от PostgreSQL
+# Файл db.properties в GitHub НЕ попадает (он в .gitignore).
+
+db.url=jdbc:postgresql://localhost:5432/language_courses
+db.user=postgres
+db.password=ВАШ_ПАРОЛЬ

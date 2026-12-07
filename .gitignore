@@ -37,6 +37,6 @@ build/
 
 ### Mac OS ###
 .DS_Store
-
-.idea/
+### Секреты — НЕ загружать в GitHub ###
 src/main/resources/db.properties
+.idea/

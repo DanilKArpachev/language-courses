@@ -1,5 +1,8 @@
 package org.example.ui;
 
+import org.example.service.GroupService;
+import org.example.service.StudentService;
+
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
@@ -19,7 +22,8 @@ public class Dashboard extends JFrame {
 
     private final Controller controller;
 
-    public Dashboard() {
+    // Сервисы приходят снаружи (из Main) — окно не создаёт их само
+    public Dashboard(StudentService studentService, GroupService groupService) {
         setTitle("Курсы иностранных языков");
         setSize(1000, 600);
         setMinimumSize(new Dimension(860, 520));
@@ -47,7 +51,7 @@ public class Dashboard extends JFrame {
         table.setAutoCreateRowSorter(true);
 
         JLabel countLabel = AppStyle.mutedLabel("");
-        controller = new Controller(this, table, tableModel, countLabel);
+        controller = new Controller(this, table, tableModel, countLabel, studentService, groupService);
 
         // ===== Разметка окна =====
         add(createSidebar(), BorderLayout.WEST);

@@ -2,86 +2,81 @@ package org.example.ui;
 
 import org.example.model.Group;
 import org.example.model.Student;
-import org.example.repository.GroupRepository;
-import org.example.repository.RepositoryFactory;
-import org.example.repository.StudentRepository;
+import org.example.service.DataChangeListener;
+import org.example.service.GroupService;
+import org.example.service.StudentService;
+import org.example.service.ValidationException;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
 import java.sql.SQLException;
-import java.util.ArrayList;
-import java.util.List;
 
-// Controller — логика CRUD: связывает интерфейс (таблицу Dashboard) с базой данных.
-// Работает через интерфейсы репозиториев, а не через конкретный класс с SQL.
-public class Controller {
+/**
+ * Controller — связывает окно «Студенты» с сервисом.
+ * Здесь только работа с интерфейсом: прочитать поля формы, показать сообщение, обновить таблицу.
+ * Проверки и работа с базой — в StudentService.
+ *
+ * Controller подписан на StudentService (паттерн OBSERVER): когда данные меняются,
+ * сервис сам вызывает onDataChanged(), и таблица перерисовывается.
+ */
+public class Controller implements DataChangeListener {
 
-    // Репозитории получаем из фабрики (паттерн Factory)
-    private final StudentRepository studentRepository = RepositoryFactory.createStudentRepository();
-    private final GroupRepository groupRepository = RepositoryFactory.createGroupRepository();
+    private final StudentService studentService;
+    private final GroupService groupService;
 
     private final Component parent;          // окно, над которым показываются диалоги
     private final JTable table;
     private final DefaultTableModel tableModel;
     private final JLabel countLabel;
 
-    private List<Student> students = new ArrayList<>(); // последние загруженные данные
-
-    public Controller(Component parent, JTable table, DefaultTableModel tableModel, JLabel countLabel) {
+    public Controller(Component parent, JTable table, DefaultTableModel tableModel, JLabel countLabel,
+                      StudentService studentService, GroupService groupService) {
         this.parent = parent;
         this.table = table;
         this.tableModel = tableModel;
         this.countLabel = countLabel;
+        this.studentService = studentService;
+        this.groupService = groupService;
+
+        studentService.addListener(this);    // подписываемся на изменения
     }
 
-    // ===== load: загрузить список из БД и обновить таблицу =====
+    // ===== Observer: данные изменились → перерисовать таблицу и счётчик =====
+    @Override
+    public void onDataChanged() {
+        tableModel.setRowCount(0);
+        for (Student s : studentService.getAll()) {
+            tableModel.addRow(new Object[]{
+                    s.getId(), s.getName(), s.getAge(), s.getPhone(), s.getGroupName()
+            });
+        }
+        countLabel.setText("Всего студентов: " + studentService.count());
+    }
+
+    // ===== load: загрузить данные из базы (таблицу обновит onDataChanged) =====
     public void load() {
         try {
-            students = studentRepository.findAll();
-            tableModel.setRowCount(0);
-            for (Student s : students) {
-                tableModel.addRow(new Object[]{
-                        s.getId(), s.getName(), s.getAge(), s.getPhone(), s.getGroupName()
-                });
-            }
-            countLabel.setText("Всего студентов: " + students.size());
+            studentService.reload();
         } catch (SQLException e) {
             showError("Не удалось загрузить данные: " + e.getMessage());
         }
     }
 
-    // ===== add: добавить нового студента =====
+    // ===== add =====
     public void add() {
-        Object[] data = showForm("Добавить студента", "", "", "", 0);
-        if (data == null) return;
-
-        try {
-            studentRepository.add(new Student(0, (String) data[0], (int) data[1], (String) data[2], (int) data[3], null));
-            load();
-        } catch (SQLException e) {
-            showError("Не удалось добавить студента: " + e.getMessage());
-        }
+        showForm("Добавить студента", null);
     }
 
-    // ===== edit: изменить выбранного студента =====
+    // ===== edit =====
     public void edit() {
         Student student = getSelectedStudent();
-        if (student == null) return;
-
-        Object[] data = showForm("Изменить студента (ID " + student.getId() + ")",
-                student.getName(), String.valueOf(student.getAge()), student.getPhone(), student.getGroupId());
-        if (data == null) return;
-
-        try {
-            studentRepository.update(new Student(student.getId(), (String) data[0], (int) data[1], (String) data[2], (int) data[3], null));
-            load();
-        } catch (SQLException e) {
-            showError("Не удалось изменить студента: " + e.getMessage());
+        if (student != null) {
+            showForm("Изменить студента (ID " + student.getId() + ")", student);
         }
     }
 
-    // ===== delete: удалить выбранного студента =====
+    // ===== delete =====
     public void delete() {
         Student student = getSelectedStudent();
         if (student == null) return;
@@ -92,8 +87,7 @@ public class Controller {
 
         if (answer == JOptionPane.YES_OPTION) {
             try {
-                studentRepository.delete(student.getId());
-                load();
+                studentService.delete(student.getId());
             } catch (SQLException e) {
                 showError("Не удалось удалить студента: " + e.getMessage());
             }
@@ -102,7 +96,7 @@ public class Controller {
 
     // ===================== Вспомогательные методы =====================
 
-    // Студент, выбранный в таблице (или null с сообщением об ошибке)
+    // Студент, выбранный в таблице — берём из кэша сервиса (Map) по ID
     private Student getSelectedStudent() {
         int row = table.getSelectedRow();
         if (row == -1) {
@@ -112,31 +106,31 @@ public class Controller {
         row = table.convertRowIndexToModel(row); // учитываем сортировку
         int id = (int) tableModel.getValueAt(row, 0);
 
-        for (Student s : students) {
-            if (s.getId() == id) return s;
+        Student student = studentService.findById(id);
+        if (student == null) {
+            showError("Студент не найден. Обновите список.");
         }
-        showError("Студент не найден. Обновите список.");
-        return null;
+        return student;
     }
 
-    // Форма добавления / изменения. Возвращает {имя, возраст, телефон, id группы} или null
-    private Object[] showForm(String title, String name, String age, String phone, int groupId) {
-        JTextField nameField = AppStyle.textField(name, 20);
-        JTextField ageField = AppStyle.textField(age, 20);
-        JTextField phoneField = AppStyle.textField(phone, 20);
+    // Форма добавления (student == null) или изменения
+    private void showForm(String title, Student student) {
+        JTextField nameField = AppStyle.textField(student == null ? "" : student.getName(), 20);
+        JTextField ageField = AppStyle.textField(student == null ? "" : String.valueOf(student.getAge()), 20);
+        JTextField phoneField = AppStyle.textField(student == null ? "" : student.getPhone(), 20);
         JComboBox<Group> groupBox = new JComboBox<>();   // в списке — объекты Group (их toString)
         AppStyle.styleComboBox(groupBox);
 
         try {
-            for (Group g : groupRepository.findAll()) {
+            for (Group g : groupService.getAll()) {
                 groupBox.addItem(g);
-                if (g.getId() == groupId) {
+                if (student != null && g.getId() == student.getGroupId()) {
                     groupBox.setSelectedItem(g);
                 }
             }
         } catch (SQLException e) {
             showError("Не удалось загрузить группы: " + e.getMessage());
-            return null;
+            return;
         }
 
         JPanel form = new JPanel(new GridLayout(4, 2, 8, 8));
@@ -153,37 +147,33 @@ public class Controller {
             int result = JOptionPane.showConfirmDialog(parent, form, title,
                     JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
             if (result != JOptionPane.OK_OPTION) {
-                return null;
+                return; // отмена
             }
 
-            String newName = nameField.getText().trim();
-            String newPhone = phoneField.getText().trim();
-            String ageText = ageField.getText().trim();
-
-            if (newName.isEmpty() || newPhone.isEmpty() || ageText.isEmpty()) {
-                showError("Заполните все поля.");
-                continue;
-            }
-
-            int newAge;
+            // Перевод текста из поля в число — это работа интерфейса
+            int age;
             try {
-                newAge = Integer.parseInt(ageText);
+                age = Integer.parseInt(ageField.getText().trim());
             } catch (NumberFormatException e) {
                 showError("Возраст должен быть целым числом.");
                 continue;
             }
-            if (newAge < 7 || newAge > 100) {
-                showError("Возраст должен быть от 7 до 100 лет.");
-                continue;
-            }
+            Group group = (Group) groupBox.getSelectedItem();
+            int groupId = group == null ? 0 : group.getId();
 
-            if (groupBox.getSelectedItem() == null) {
-                showError("Выберите группу.");
-                continue;
+            try {
+                if (student == null) {
+                    studentService.add(nameField.getText(), age, phoneField.getText(), groupId);
+                } else {
+                    studentService.update(student.getId(), nameField.getText(), age, phoneField.getText(), groupId);
+                }
+                return; // успех — таблицу обновит onDataChanged()
+            } catch (ValidationException e) {
+                showError(e.getMessage());   // бизнес-правило нарушено — форма откроется снова
+            } catch (SQLException e) {
+                showError("Ошибка базы данных: " + e.getMessage());
+                return;
             }
-            int newGroupId = ((Group) groupBox.getSelectedItem()).getId();
-
-            return new Object[]{newName, newAge, newPhone, newGroupId};
         }
     }
 

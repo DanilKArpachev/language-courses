@@ -1,4 +1,4 @@
-package org.example;
+package org.example.db;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -51,10 +51,5 @@ public final class DBConnection {
     // Новое соединение с базой (закрывается через try-with-resources в DAO)
     public Connection connect() throws SQLException {
         return DriverManager.getConnection(url, user, password);
-    }
-
-    // Старый способ вызова — оставлен, чтобы уже написанный код продолжал работать
-    public static Connection getConnection() throws SQLException {
-        return getInstance().connect();
     }
 }

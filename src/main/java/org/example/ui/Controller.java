@@ -1,4 +1,10 @@
-package org.example;
+package org.example.ui;
+
+import org.example.model.Group;
+import org.example.model.Student;
+import org.example.repository.GroupRepository;
+import org.example.repository.RepositoryFactory;
+import org.example.repository.StudentRepository;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
@@ -7,10 +13,13 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 
-// Controller — логика CRUD: связывает интерфейс (таблицу Dashboard) с базой данных через DAO
+// Controller — логика CRUD: связывает интерфейс (таблицу Dashboard) с базой данных.
+// Работает через интерфейсы репозиториев, а не через конкретный класс с SQL.
 public class Controller {
 
-    private final DAO dao = new DAO();
+    // Репозитории получаем из фабрики (паттерн Factory)
+    private final StudentRepository studentRepository = RepositoryFactory.createStudentRepository();
+    private final GroupRepository groupRepository = RepositoryFactory.createGroupRepository();
 
     private final Component parent;          // окно, над которым показываются диалоги
     private final JTable table;
@@ -29,7 +38,7 @@ public class Controller {
     // ===== load: загрузить список из БД и обновить таблицу =====
     public void load() {
         try {
-            students = dao.getAll();
+            students = studentRepository.findAll();
             tableModel.setRowCount(0);
             for (Student s : students) {
                 tableModel.addRow(new Object[]{
@@ -48,7 +57,7 @@ public class Controller {
         if (data == null) return;
 
         try {
-            dao.add((String) data[0], (int) data[1], (String) data[2], (int) data[3]);
+            studentRepository.add(new Student(0, (String) data[0], (int) data[1], (String) data[2], (int) data[3], null));
             load();
         } catch (SQLException e) {
             showError("Не удалось добавить студента: " + e.getMessage());
@@ -65,7 +74,7 @@ public class Controller {
         if (data == null) return;
 
         try {
-            dao.update(student.getId(), (String) data[0], (int) data[1], (String) data[2], (int) data[3]);
+            studentRepository.update(new Student(student.getId(), (String) data[0], (int) data[1], (String) data[2], (int) data[3], null));
             load();
         } catch (SQLException e) {
             showError("Не удалось изменить студента: " + e.getMessage());
@@ -83,7 +92,7 @@ public class Controller {
 
         if (answer == JOptionPane.YES_OPTION) {
             try {
-                dao.delete(student.getId());
+                studentRepository.delete(student.getId());
                 load();
             } catch (SQLException e) {
                 showError("Не удалось удалить студента: " + e.getMessage());
@@ -115,13 +124,13 @@ public class Controller {
         JTextField nameField = AppStyle.textField(name, 20);
         JTextField ageField = AppStyle.textField(age, 20);
         JTextField phoneField = AppStyle.textField(phone, 20);
-        JComboBox<String> groupBox = new JComboBox<>();
+        JComboBox<Group> groupBox = new JComboBox<>();   // в списке — объекты Group (их toString)
         AppStyle.styleComboBox(groupBox);
 
         try {
-            for (String g : dao.getGroups()) {
+            for (Group g : groupRepository.findAll()) {
                 groupBox.addItem(g);
-                if (g.startsWith(groupId + " - ")) {
+                if (g.getId() == groupId) {
                     groupBox.setSelectedItem(g);
                 }
             }
@@ -172,7 +181,7 @@ public class Controller {
                 showError("Выберите группу.");
                 continue;
             }
-            int newGroupId = Integer.parseInt(((String) groupBox.getSelectedItem()).split(" - ")[0]);
+            int newGroupId = ((Group) groupBox.getSelectedItem()).getId();
 
             return new Object[]{newName, newAge, newPhone, newGroupId};
         }

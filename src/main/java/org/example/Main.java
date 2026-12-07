@@ -1,5 +1,8 @@
 package org.example;
 
+import org.example.ui.AppStyle;
+import org.example.ui.Dashboard;
+
 import javax.swing.SwingUtilities;
 
 public class Main {

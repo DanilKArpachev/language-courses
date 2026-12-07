@@ -1,14 +1,14 @@
-package org.example;
+package org.example.model;
 
-// Модель данных: одна строка таблицы students
+// Модель: студент (строка таблицы students)
 public class Student {
 
-    private int id;
-    private String name;
-    private int age;
-    private String phone;
-    private int groupId;
-    private String groupName; // название группы (берём через JOIN)
+    private final int id;
+    private final String name;
+    private final int age;
+    private final String phone;
+    private final int groupId;
+    private final String groupName; // название группы (берём через JOIN)
 
     public Student(int id, String name, int age, String phone, int groupId, String groupName) {
         this.id = id;

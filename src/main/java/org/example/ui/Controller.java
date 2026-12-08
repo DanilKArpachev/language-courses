@@ -6,6 +6,7 @@ import org.example.service.DataChangeListener;
 import org.example.service.GroupService;
 import org.example.service.StudentService;
 import org.example.service.ValidationException;
+import org.example.thread.DataLoaderTask;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
@@ -48,6 +49,12 @@ public class Controller implements DataChangeListener {
     // ===== Observer: данные изменились → обновить список языков и таблицу =====
     @Override
     public void onDataChanged() {
+        // Оповещение может прийти из фонового потока загрузки.
+        // Менять таблицу можно только в потоке интерфейса (EDT) — переходим туда.
+        if (!SwingUtilities.isEventDispatchThread()) {
+            SwingUtilities.invokeLater(this::onDataChanged);
+            return;
+        }
         filterBar.setLanguages(studentService.getLanguages());
         refreshTable();
     }
@@ -66,13 +73,17 @@ public class Controller implements DataChangeListener {
         countLabel.setText("Показано: " + shown.size() + " из " + studentService.count());
     }
 
-    // ===== load: загрузить данные из базы (таблицу обновит onDataChanged) =====
+    // ===== load: загрузить данные из базы В ФОНОВОМ ПОТОКЕ =====
+    // Окно не зависает; таблицу обновит onDataChanged(), ошибку покажем в потоке интерфейса
     public void load() {
-        try {
-            studentService.reload();
-        } catch (SQLException e) {
-            showError("Не удалось загрузить данные: " + e.getMessage());
-        }
+        countLabel.setText("Загрузка…");
+        DataLoaderTask.start("students-loader",
+                studentService::reload,
+                () -> {},
+                e -> {
+                    countLabel.setText("");
+                    showError("Не удалось загрузить данные: " + e.getMessage());
+                });
     }
 
     // ===== add =====

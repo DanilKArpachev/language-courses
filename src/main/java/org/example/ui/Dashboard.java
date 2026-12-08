@@ -2,7 +2,9 @@ package org.example.ui;
 
 import org.example.service.GroupService;
 import org.example.service.LessonService;
+import org.example.service.StatsService;
 import org.example.service.StudentService;
+import org.example.thread.AutoRefreshTask;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
@@ -17,6 +19,7 @@ public class Dashboard extends JFrame {
     private static final String PAGE_STUDENTS = "Студенты";
     private static final String PAGE_GROUPS = "Группы";
     private static final String PAGE_LESSONS = "Занятия";
+    private static final String PAGE_STATS = "Статистика";
     private static final String PAGE_COMPONENTS = "Компоненты";
 
     private final CardLayout cardLayout = new CardLayout();
@@ -30,7 +33,8 @@ public class Dashboard extends JFrame {
     private final Controller controller;
 
     // Сервисы приходят снаружи (из Main) — окно не создаёт их само
-    public Dashboard(StudentService studentService, GroupService groupService, LessonService lessonService) {
+    public Dashboard(StudentService studentService, GroupService groupService,
+                     LessonService lessonService, StatsService statsService) {
         setTitle("Курсы иностранных языков");
         setSize(1000, 600);
         setMinimumSize(new Dimension(860, 520));
@@ -65,10 +69,26 @@ public class Dashboard extends JFrame {
         GroupsPanel groupsPanel = new GroupsPanel(groupService);
         LessonsPanel lessonsPanel = new LessonsPanel(lessonService, groupService);
 
+        // ===== Статистика + фоновый поток автообновления (каждые 30 секунд) =====
+        StatsPanel statsPanel = new StatsPanel(30);
+        AutoRefreshTask autoRefresh = new AutoRefreshTask(statsService, 30,
+                statsPanel::showStats, statsPanel::showError);
+        statsPanel.setOnRefresh(autoRefresh::refreshNow);
+        autoRefresh.start();
+
+        // При закрытии окна останавливаем фоновый поток
+        addWindowListener(new java.awt.event.WindowAdapter() {
+            @Override
+            public void windowClosing(java.awt.event.WindowEvent e) {
+                autoRefresh.stop();
+            }
+        });
+
         // ===== Страницы =====
         addPage(PAGE_STUDENTS, createStudentsPage(table, countLabel, filterBar), controller::load);
         addPage(PAGE_GROUPS, groupsPanel, groupsPanel::reload);
         addPage(PAGE_LESSONS, lessonsPanel, lessonsPanel::reload);
+        addPage(PAGE_STATS, statsPanel, autoRefresh::refreshNow);
         addPage(PAGE_COMPONENTS, new ComponentsPanel(), () -> {});
 
         add(createSidebar(), BorderLayout.WEST);

@@ -1,7 +1,7 @@
 package org.example.service;
 
-import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * Паттерн OBSERVER — «издатель».
@@ -10,7 +10,9 @@ import java.util.List;
  */
 public abstract class ObservableService {
 
-    private final List<DataChangeListener> listeners = new ArrayList<>();
+    // CopyOnWriteArrayList — потокобезопасный список: подписчиков можно оповещать
+    // из фонового потока, пока окно добавляет новых
+    private final List<DataChangeListener> listeners = new CopyOnWriteArrayList<>();
 
     public void addListener(DataChangeListener listener) {
         listeners.add(listener);

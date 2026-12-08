@@ -22,6 +22,9 @@ import java.util.TreeSet;
  * - Оповещает подписчиков об изменениях (паттерн OBSERVER).
  *
  * Интерфейс (окно, кнопки) про SQL ничего не знает — он вызывает методы сервиса.
+ *
+ * Методы, которые читают или меняют кэш, помечены synchronized: данные загружаются
+ * в фоновом потоке, а окно читает их в своём потоке — так они не помешают друг другу.
  */
 public class StudentService extends ObservableService {
 
@@ -44,7 +47,7 @@ public class StudentService extends ObservableService {
     // ===================== Чтение =====================
 
     // Загрузить всех студентов из базы в кэш и оповестить подписчиков
-    public void reload() throws SQLException {
+    public synchronized void reload() throws SQLException {
         List<Student> fromDb = repository.findAll();
         cache.clear();
         for (Student s : fromDb) {
@@ -54,22 +57,22 @@ public class StudentService extends ObservableService {
     }
 
     // Все студенты из кэша (копия списка, чтобы снаружи не испортили кэш)
-    public List<Student> getAll() {
+    public synchronized List<Student> getAll() {
         return new ArrayList<>(cache.values());
     }
 
     // Быстрый поиск по ID через Map — без обращения к базе
-    public Student findById(int id) {
+    public synchronized Student findById(int id) {
         return cache.get(id);
     }
 
-    public int count() {
+    public synchronized int count() {
         return cache.size();
     }
 
     // Уникальные языки, которые изучают студенты (для фильтра).
     // Set не хранит повторов, а TreeSet ещё и сортирует по алфавиту.
-    public Set<String> getLanguages() {
+    public synchronized Set<String> getLanguages() {
         Set<String> languages = new TreeSet<>();
         for (Student s : cache.values()) {
             if (s.getLanguage() != null) {
@@ -85,7 +88,7 @@ public class StudentService extends ObservableService {
      * @param language язык (null — все языки)
      * @param strategy способ сортировки (паттерн Strategy)
      */
-    public List<Student> search(String text, String language, SortStrategy strategy) {
+    public synchronized List<Student> search(String text, String language, SortStrategy strategy) {
         String query = text == null ? "" : text.trim().toLowerCase();
         List<Student> result = new ArrayList<>();
 
@@ -120,7 +123,7 @@ public class StudentService extends ObservableService {
         reload();
     }
 
-    public void delete(int id) throws SQLException {
+    public synchronized void delete(int id) throws SQLException {
         repository.delete(id);
 
         // Удаляем студента из кэша через Iterator — безопасное удаление во время перебора

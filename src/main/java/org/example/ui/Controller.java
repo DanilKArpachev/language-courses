@@ -29,29 +29,41 @@ public class Controller implements DataChangeListener {
     private final JTable table;
     private final DefaultTableModel tableModel;
     private final JLabel countLabel;
+    private final StudentFilterBar filterBar;
 
     public Controller(Component parent, JTable table, DefaultTableModel tableModel, JLabel countLabel,
-                      StudentService studentService, GroupService groupService) {
+                      StudentFilterBar filterBar, StudentService studentService, GroupService groupService) {
         this.parent = parent;
         this.table = table;
         this.tableModel = tableModel;
         this.countLabel = countLabel;
+        this.filterBar = filterBar;
         this.studentService = studentService;
         this.groupService = groupService;
 
-        studentService.addListener(this);    // подписываемся на изменения
+        studentService.addListener(this);         // подписываемся на изменения (Observer)
+        filterBar.setOnChange(this::refreshTable); // поиск/фильтр/сортировка — сразу перерисовать
     }
 
-    // ===== Observer: данные изменились → перерисовать таблицу и счётчик =====
+    // ===== Observer: данные изменились → обновить список языков и таблицу =====
     @Override
     public void onDataChanged() {
+        filterBar.setLanguages(studentService.getLanguages());
+        refreshTable();
+    }
+
+    // Показать студентов с учётом поиска, языка и выбранной сортировки (Strategy)
+    private void refreshTable() {
+        java.util.List<Student> shown = studentService.search(
+                filterBar.getSearchText(), filterBar.getLanguage(), filterBar.getStrategy());
+
         tableModel.setRowCount(0);
-        for (Student s : studentService.getAll()) {
+        for (Student s : shown) {
             tableModel.addRow(new Object[]{
-                    s.getId(), s.getName(), s.getAge(), s.getPhone(), s.getGroupName()
+                    s.getId(), s.getName(), s.getAge(), s.getPhone(), s.getGroupName(), s.getLanguage()
             });
         }
-        countLabel.setText("Всего студентов: " + studentService.count());
+        countLabel.setText("Показано: " + shown.size() + " из " + studentService.count());
     }
 
     // ===== load: загрузить данные из базы (таблицу обновит onDataChanged) =====

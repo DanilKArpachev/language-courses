@@ -13,7 +13,7 @@ import java.util.Optional;
 public class PgStudentRepository implements StudentRepository {
 
     private static final String SELECT =
-            "SELECT s.id, s.name, s.age, s.phone, s.group_id, g.name AS group_name " +
+            "SELECT s.id, s.name, s.age, s.phone, s.group_id, g.name AS group_name, g.language " +
             "FROM students s " +
             "LEFT JOIN study_groups g ON s.group_id = g.id ";
 
@@ -90,6 +90,7 @@ public class PgStudentRepository implements StudentRepository {
                 r.getInt("age"),
                 r.getString("phone"),
                 r.getInt("group_id"),
-                r.getString("group_name"));
+                r.getString("group_name"),
+                r.getString("language"));
     }
 }

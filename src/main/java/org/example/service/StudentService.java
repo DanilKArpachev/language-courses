@@ -2,6 +2,7 @@ package org.example.service;
 
 import org.example.model.Student;
 import org.example.repository.StudentRepository;
+import org.example.service.sort.SortStrategy;
 
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -9,6 +10,8 @@ import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 
 /**
  * Бизнес-логика по студентам.
@@ -79,6 +82,40 @@ public class StudentService {
 
     public int count() {
         return cache.size();
+    }
+
+    // Уникальные языки, которые изучают студенты (для фильтра).
+    // Set не хранит повторов, а TreeSet ещё и сортирует по алфавиту.
+    public Set<String> getLanguages() {
+        Set<String> languages = new TreeSet<>();
+        for (Student s : cache.values()) {
+            if (s.getLanguage() != null) {
+                languages.add(s.getLanguage());
+            }
+        }
+        return languages;
+    }
+
+    /**
+     * Поиск + фильтр + сортировка по данным из кэша (без запроса в базу).
+     * @param text     часть имени или телефона ("" — без поиска)
+     * @param language язык (null — все языки)
+     * @param strategy способ сортировки (паттерн Strategy)
+     */
+    public List<Student> search(String text, String language, SortStrategy strategy) {
+        String query = text == null ? "" : text.trim().toLowerCase();
+        List<Student> result = new ArrayList<>();
+
+        for (Student s : cache.values()) {
+            boolean textOk = query.isEmpty()
+                    || s.getName().toLowerCase().contains(query)
+                    || (s.getPhone() != null && s.getPhone().contains(query));
+            boolean languageOk = language == null || language.equals(s.getLanguage());
+            if (textOk && languageOk) {
+                result.add(s);
+            }
+        }
+        return strategy == null ? result : strategy.sort(result);
     }
 
     // ===================== Изменение =====================

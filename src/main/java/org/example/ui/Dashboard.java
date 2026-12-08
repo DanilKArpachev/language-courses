@@ -33,7 +33,7 @@ public class Dashboard extends JFrame {
         getContentPane().setBackground(AppStyle.BACKGROUND);
 
         // ===== Таблица студентов =====
-        String[] columns = {"ID", "Имя", "Возраст", "Телефон", "Группа"};
+        String[] columns = {"ID", "Имя", "Возраст", "Телефон", "Группа", "Язык"};
         DefaultTableModel tableModel = new DefaultTableModel(columns, 0) {
             @Override
             public boolean isCellEditable(int row, int column) {
@@ -48,14 +48,16 @@ public class Dashboard extends JFrame {
         JTable table = new JTable(tableModel);
         AppStyle.styleTable(table);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        table.setAutoCreateRowSorter(true);
+        // Порядок строк задаёт выбранная стратегия сортировки (Strategy), поэтому
+        // встроенную сортировку по клику на заголовок не включаем
 
         JLabel countLabel = AppStyle.mutedLabel("");
-        controller = new Controller(this, table, tableModel, countLabel, studentService, groupService);
+        StudentFilterBar filterBar = new StudentFilterBar();
+        controller = new Controller(this, table, tableModel, countLabel, filterBar, studentService, groupService);
 
         // ===== Разметка окна =====
         add(createSidebar(), BorderLayout.WEST);
-        content.add(createStudentsPage(table, countLabel), PAGE_STUDENTS);
+        content.add(createStudentsPage(table, countLabel, filterBar), PAGE_STUDENTS);
         content.add(new ComponentsPanel(), PAGE_COMPONENTS);
         add(content, BorderLayout.CENTER);
 
@@ -92,14 +94,19 @@ public class Dashboard extends JFrame {
     }
 
     // ---------- Страница «Студенты» ----------
-    private JPanel createStudentsPage(JTable table, JLabel countLabel) {
+    private JPanel createStudentsPage(JTable table, JLabel countLabel, StudentFilterBar filterBar) {
         JPanel page = new JPanel(new BorderLayout(0, 12));
         AppStyle.stylePage(page);
 
-        JPanel header = new JPanel(new BorderLayout());
+        JPanel titleRow = new JPanel(new BorderLayout());
+        titleRow.setOpaque(false);
+        titleRow.add(AppStyle.title("Студенты"), BorderLayout.WEST);
+        titleRow.add(countLabel, BorderLayout.EAST);
+
+        JPanel header = new JPanel(new BorderLayout(0, 10));
         header.setOpaque(false);
-        header.add(AppStyle.title("Студенты"), BorderLayout.WEST);
-        header.add(countLabel, BorderLayout.EAST);
+        header.add(titleRow, BorderLayout.NORTH);
+        header.add(filterBar, BorderLayout.SOUTH);   // поиск, язык, сортировка
         page.add(header, BorderLayout.NORTH);
 
         page.add(AppStyle.scrollPane(table), BorderLayout.CENTER);

@@ -23,7 +23,7 @@ import java.util.TreeSet;
  *
  * Интерфейс (окно, кнопки) про SQL ничего не знает — он вызывает методы сервиса.
  */
-public class StudentService {
+public class StudentService extends ObservableService {
 
     public static final int MIN_AGE = 7;
     public static final int MAX_AGE = 100;
@@ -34,29 +34,12 @@ public class StudentService {
     // Нужен, чтобы быстро найти студента по ID (Edit, Delete) без лишнего запроса в базу.
     private final Map<Integer, Student> cache = new LinkedHashMap<>();
 
-    // Подписчики (Observer): кому сообщать, что данные изменились
-    private final List<DataChangeListener> listeners = new ArrayList<>();
-
     // Репозиторий передаётся снаружи (внедрение зависимости), сервис не создаёт его сам
     public StudentService(StudentRepository repository) {
         this.repository = repository;
     }
 
-    // ===================== Observer =====================
-
-    public void addListener(DataChangeListener listener) {
-        listeners.add(listener);
-    }
-
-    public void removeListener(DataChangeListener listener) {
-        listeners.remove(listener);
-    }
-
-    private void notifyListeners() {
-        for (DataChangeListener listener : listeners) {   // перебор for-each
-            listener.onDataChanged();
-        }
-    }
+    // Подписка на изменения (addListener / notifyListeners) — в базовом классе ObservableService
 
     // ===================== Чтение =====================
 

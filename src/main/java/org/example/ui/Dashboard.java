@@ -1,29 +1,36 @@
 package org.example.ui;
 
 import org.example.service.GroupService;
+import org.example.service.LessonService;
 import org.example.service.StudentService;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
-// Главное окно: боковое меню + страницы «Студенты» и «Компоненты».
+// Главное окно: боковое меню + страницы «Студенты», «Группы», «Занятия», «Компоненты».
 // Здесь только интерфейс и обработчики кнопок — CRUD-логика в Controller.
 public class Dashboard extends JFrame {
 
-    private static final String PAGE_STUDENTS = "students";
-    private static final String PAGE_COMPONENTS = "components";
+    private static final String PAGE_STUDENTS = "Студенты";
+    private static final String PAGE_GROUPS = "Группы";
+    private static final String PAGE_LESSONS = "Занятия";
+    private static final String PAGE_COMPONENTS = "Компоненты";
 
     private final CardLayout cardLayout = new CardLayout();
     private final JPanel content = new JPanel(cardLayout);
 
-    private final JButton studentsMenu = AppStyle.sidebarButton("Студенты");
-    private final JButton componentsMenu = AppStyle.sidebarButton("Компоненты");
+    // Пункты меню: название страницы → кнопка (LinkedHashMap сохраняет порядок пунктов)
+    private final Map<String, JButton> menu = new LinkedHashMap<>();
+    // Что сделать при открытии страницы: название → действие (обновить данные)
+    private final Map<String, Runnable> onOpen = new LinkedHashMap<>();
 
     private final Controller controller;
 
     // Сервисы приходят снаружи (из Main) — окно не создаёт их само
-    public Dashboard(StudentService studentService, GroupService groupService) {
+    public Dashboard(StudentService studentService, GroupService groupService, LessonService lessonService) {
         setTitle("Курсы иностранных языков");
         setSize(1000, 600);
         setMinimumSize(new Dimension(860, 520));
@@ -55,14 +62,25 @@ public class Dashboard extends JFrame {
         StudentFilterBar filterBar = new StudentFilterBar();
         controller = new Controller(this, table, tableModel, countLabel, filterBar, studentService, groupService);
 
-        // ===== Разметка окна =====
+        GroupsPanel groupsPanel = new GroupsPanel(groupService);
+        LessonsPanel lessonsPanel = new LessonsPanel(lessonService, groupService);
+
+        // ===== Страницы =====
+        addPage(PAGE_STUDENTS, createStudentsPage(table, countLabel, filterBar), controller::load);
+        addPage(PAGE_GROUPS, groupsPanel, groupsPanel::reload);
+        addPage(PAGE_LESSONS, lessonsPanel, lessonsPanel::reload);
+        addPage(PAGE_COMPONENTS, new ComponentsPanel(), () -> {});
+
         add(createSidebar(), BorderLayout.WEST);
-        content.add(createStudentsPage(table, countLabel, filterBar), PAGE_STUDENTS);
-        content.add(new ComponentsPanel(), PAGE_COMPONENTS);
         add(content, BorderLayout.CENTER);
 
         showPage(PAGE_STUDENTS);
-        controller.load();
+    }
+
+    private void addPage(String name, JComponent page, Runnable whenOpened) {
+        content.add(page, name);
+        menu.put(name, AppStyle.sidebarButton(name));
+        onOpen.put(name, whenOpened);
     }
 
     // ---------- Боковое меню ----------
@@ -77,20 +95,22 @@ public class Dashboard extends JFrame {
         logo.setBorder(BorderFactory.createEmptyBorder(20, 20, 24, 20));
         logo.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        studentsMenu.addActionListener(e -> showPage(PAGE_STUDENTS));
-        componentsMenu.addActionListener(e -> showPage(PAGE_COMPONENTS));
-
         sidebar.add(logo);
-        sidebar.add(studentsMenu);
-        sidebar.add(componentsMenu);
+        for (Map.Entry<String, JButton> item : menu.entrySet()) {   // перебор Map
+            item.getValue().addActionListener(e -> showPage(item.getKey()));
+            sidebar.add(item.getValue());
+        }
         sidebar.add(Box.createVerticalGlue());
         return sidebar;
     }
 
+    // Показать страницу, подсветить пункт меню и загрузить свежие данные
     private void showPage(String page) {
         cardLayout.show(content, page);
-        AppStyle.setSidebarActive(studentsMenu, PAGE_STUDENTS.equals(page));
-        AppStyle.setSidebarActive(componentsMenu, PAGE_COMPONENTS.equals(page));
+        for (Map.Entry<String, JButton> item : menu.entrySet()) {
+            AppStyle.setSidebarActive(item.getValue(), item.getKey().equals(page));
+        }
+        onOpen.get(page).run();
     }
 
     // ---------- Страница «Студенты» ----------
